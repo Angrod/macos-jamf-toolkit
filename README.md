@@ -1,6 +1,6 @@
 # macOS & Jamf Pro Automation Toolkit
 
-Shell scripts, extension attributes and configuration profiles for managing a Mac fleet with **Jamf Pro**. They come from day-to-day Mac administration and have been cleaned up, generalized and documented so they can be dropped into any Jamf Pro environment.
+Shell scripts, extension attributes and configuration profiles for managing a Mac fleet with **Jamf Pro**. They come from day-to-day Mac administration and have been cleaned up, generalized and documented so they can be dropped into any Jamf Pro environment. The self-healing scripts are also ported to **Iru (formerly Kandji)** as audit/remediation Custom Scripts in [`iru/`](iru).
 
 > ⚠️ **Disclaimer:** these scripts change system settings, remove software and handle credentials. **Test every script on a non-production Mac (a VM or a test device in a test Smart Group) before scoping it to real users.** They are provided as-is under the [MIT License](LICENSE), with no warranty.
 
@@ -15,11 +15,12 @@ Shell scripts, extension attributes and configuration profiles for managing a Ma
 | **Zero-touch deployment**: naming, user assignment, baseline apps and token escrow during Automated Device Enrollment | [Zero-touch provisioning](#zero-touch-provisioning) |
 | **Security & compliance**: least privilege, Bootstrap Token escrow, iCloud restrictions, firewall lockdown, EDR/vulnerability agent deployment | [Least-privilege admin rights](#least-privilege-admin-rights), [`restrict-icloud-services.mobileconfig`](jamf/configuration-profiles/restrict-icloud-services.mobileconfig) |
 | **Self-healing remediation**: inventory detects drift, a Smart Group scopes the fix, a script repairs it and verifies the result | [Self-healing workflows](#featured-workflows) |
+| **Multi-MDM portability**: the same checks rebuilt as Iru audit + remediation pairs, with a Linux test suite that simulates the macOS commands | [`iru/`](iru) |
 
 **Engineering conventions used throughout**
 - A standard header in every file: Title, Description, Usage/Context, Jamf Parameters, Requirements, Author and Credits.
 - Every policy script validates its inputs, logs with timestamps, exits 0 on success or 1 on failure, and is **safe to run again** (it skips work that's already done).
-- No secrets in code: credentials come from Jamf script parameters or environment variables, and scripts refuse to run with `[INSERT_…]` placeholder values.
+- No secrets in code: credentials come from Jamf script parameters or environment variables, and scripts refuse to run with `[INSERT_…]` placeholder values. Iru scripts take no parameters, so the two Iru items that need a password use clearly marked variables; see the warning in [`iru/README.md`](iru/README.md).
 - The console user is found with `scutil`, not by parsing `ls`/`who`; user-facing apps are launched in the user's own context, never as root.
 - Linted with ShellCheck (0 findings); every Bash/zsh script passes `bash -n` / `zsh -n` and every profile parses as a valid plist.
 
@@ -62,6 +63,9 @@ Install: [`install-app-from-cached-dmg.sh`](jamf/policy-scripts/install-app-from
 │   └── configuration-profiles/   # .mobileconfig / custom-settings plists (5)
 ├── provisioning-workflows/       # enrollment and zero-touch setup (7)
 ├── utilities-and-maintenance/    # local admin management, clean-up, Jamf API tooling (9)
+├── iru/
+│   ├── custom-scripts/           # Iru (formerly Kandji) audit + remediation pairs (13)
+│   └── tests/                    # Linux behaviour tests for the Iru scripts
 ├── LICENSE
 └── README.md
 ```
@@ -165,6 +169,25 @@ Upload each as a Jamf Pro extension attribute with **Input Type: Script** and th
 | [rotate-local-admin-password.sh](utilities-and-maintenance/rotate-local-admin-password.sh) | Rotates one or two local admin passwords and confirms the new one works. | $4–$9 |
 | [uptime-check.sh](utilities-and-maintenance/uptime-check.sh) | Daily uptime check that triggers a restart reminder. | $4 days, $5 trigger |
 | [uptime-restart-prompt.sh](utilities-and-maintenance/uptime-restart-prompt.sh) | User-friendly restart prompt with delay options. | $4–$6 |
+
+### `iru/custom-scripts/` (Iru, formerly Kandji)
+Each folder is one Iru Custom Script library item: `audit.*` detects drift and `remediation.*` fixes it. Setup, configuration and the credential warning are in [`iru/README.md`](iru/README.md).
+
+| Library item | Enforces |
+|---|---|
+| [least-privilege-admins](iru/custom-scripts/least-privilege-admins) | No local admins outside an allow-list, never leaving a Mac without one. |
+| [restart-reminder](iru/custom-scripts/restart-reminder) | Restart prompt after N days of uptime. |
+| [remove-microsoft-autoupdate](iru/custom-scripts/remove-microsoft-autoupdate) | MAU stays removed where Office is patched centrally. |
+| [remove-banned-wifi-networks](iru/custom-scripts/remove-banned-wifi-networks) | Guest/IoT SSIDs aren't saved on corporate Macs. |
+| [bootstrap-token-escrow](iru/custom-scripts/bootstrap-token-escrow) | Bootstrap Token escrowed to MDM. |
+| [it-admin-securetoken](iru/custom-scripts/it-admin-securetoken) | IT admin exists and holds a SecureToken. |
+| [disable-printer-sharing](iru/custom-scripts/disable-printer-sharing) | Printer sharing off (CIS). |
+| [standard-users-add-printers](iru/custom-scripts/standard-users-add-printers) | Standard users can add printers. |
+| [unlock-printing-datetime-prefs](iru/custom-scripts/unlock-printing-datetime-prefs) | Standard users can change printer and time settings. |
+| [reenable-printer-queues](iru/custom-scripts/reenable-printer-queues) | Paused printer queues are cleared and re-enabled. |
+| [remove-macos-installers](iru/custom-scripts/remove-macos-installers) | No leftover macOS installers. |
+| [remove-garageband-imovie](iru/custom-scripts/remove-garageband-imovie) | GarageBand and iMovie stay removed. |
+| [restrict-ssh-to-admin](iru/custom-scripts/restrict-ssh-to-admin) | SSH on and limited to one admin account. |
 
 ---
 
